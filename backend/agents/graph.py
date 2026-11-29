@@ -1,4 +1,6 @@
+
 import json
+import re
 
 from langchain_core.messages import SystemMessage, ToolMessage, AIMessage
 from langgraph.graph import StateGraph, MessagesState, START, END
@@ -36,6 +38,8 @@ Rules:
 7. Do not call the same tool repeatedly without a reason.
 8. If information is unavailable, say so.
 9. Do not claim that reservations or bookings have been made.
+10. Preserve source URLs returned by research tools.
+11. Never invent source URLs.
 
 Gather useful information for the final itinerary.
 """
@@ -76,7 +80,33 @@ builder.add_edge("tools", "agent")
 agent = builder.compile()
 
 
+def extract_source_urls(content: str) -> list[str]:
+    """
+    Extract unique HTTP/HTTPS URLs from research results.
+    """
+
+    urls = re.findall(
+        r'https?://[^\s<>"\']+',
+        content
+    )
+
+    unique_urls = []
+
+    for url in urls:
+        # Remove punctuation commonly attached to URLs in text.
+        url = url.rstrip(".,;:!?)]}")
+
+        if url not in unique_urls:
+            unique_urls.append(url)
+
+    return unique_urls
+
+
 def run_tripwise_research(user_request: str) -> dict:
+    """
+    Execute the research agent and preserve complete tool evidence
+    and source URLs.
+    """
 
     result = agent.invoke(
         {
@@ -92,10 +122,14 @@ def run_tripwise_research(user_request: str) -> dict:
 
     messages = result["messages"]
 
-    # Collect tool results
     research_results = []
+    research_sources = []
 
+    seen_sources = set()
+
+    # Collect complete tool results and source URLs
     for message in messages:
+
         if isinstance(message, ToolMessage):
 
             content = message.content
@@ -107,21 +141,37 @@ def run_tripwise_research(user_request: str) -> dict:
                     default=str
                 )
 
+            # Preserve the complete tool result
             research_results.append(
-                f"TOOL: {message.name}\nRESULT: {content[:3000]}"
+                f"TOOL: {message.name}\nRESULT: {content}"
             )
+
+            # Extract URLs from the tool result
+            urls = extract_source_urls(content)
+
+            for url in urls:
+
+                if url not in seen_sources:
+                    seen_sources.add(url)
+
+                    research_sources.append({
+                        "tool": message.name,
+                        "url": url
+                    })
 
     # Extract final LLM response
     final_response = ""
 
     for message in reversed(messages):
+
         if isinstance(message, AIMessage) and not message.tool_calls:
             final_response = str(message.content)
             break
 
     return {
         "final_response": final_response,
-        "research_results": "\n\n".join(research_results)
+        "research_results": "\n\n".join(research_results),
+        "research_sources": research_sources
     }
 
 

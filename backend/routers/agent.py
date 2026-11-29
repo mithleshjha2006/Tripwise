@@ -1,5 +1,8 @@
+
+import json
 import logging
 
+from anyio import from_thread
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,7 +15,17 @@ from backend.models.trip import Trip
 from backend.models.itinerary import Itinerary
 
 from backend.schemas.agent import AgentPlanRequest
+from backend.schemas.itinerary import TravelItinerary
+
 from backend.agents.planner import generate_travel_plan
+
+from backend.guardrails.groq_guardrails import check_prompt_safety
+
+from backend.guardrails.nemo_runtime import (
+    run_input_rails,
+    run_output_rails,
+    GuardrailBlockedError
+)
 
 
 logger = logging.getLogger(__name__)
@@ -71,7 +84,53 @@ def create_trip_itinerary(
     wherever realistically possible.
     """
 
-    # 4. Generate structured itinerary
+    # 4. Run NeMo input rails (Presidio PII masking)
+    try:
+        user_request = from_thread.run(
+            run_input_rails,
+            user_request
+        )
+
+    except GuardrailBlockedError:
+        logger.warning("TripWise input blocked by NeMo")
+
+        raise HTTPException(
+            status_code=400,
+            detail="Request blocked by security checks."
+        )
+
+    except Exception:
+        logger.exception("NeMo input verification failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Input security verification is unavailable."
+        )
+
+    # 5. Check request safety using Groq Safeguard
+    try:
+        safety_decision = check_prompt_safety(user_request)
+
+    except Exception:
+        logger.exception("TripWise prompt safety verification failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Safety verification is temporarily unavailable."
+        )
+
+    if safety_decision.violation == 1:
+        logger.warning(
+            "TripWise blocked an unsafe request. Category: %s",
+            safety_decision.category
+        )
+
+        raise HTTPException(
+            status_code=400,
+            detail="This request cannot be processed. Please revise your request."
+        )
+
+    # 6. Generate structured itinerary
     try:
         itinerary = generate_travel_plan(user_request)
 
@@ -83,7 +142,7 @@ def create_trip_itinerary(
             detail="Unable to generate itinerary. Please try again."
         )
 
-    # 5. Validate the generated itinerary
+    # 7. Validate the generated itinerary
     if len(itinerary.days) != duration_days:
         raise HTTPException(
             status_code=502,
@@ -126,7 +185,42 @@ def create_trip_itinerary(
 
     itinerary_json = itinerary.model_dump(mode="json")
 
-    # 6. Save or update itinerary
+    # 8. Run NeMo output rails (Presidio PII masking)
+    try:
+        itinerary_string = json.dumps(
+            itinerary_json,
+            ensure_ascii=False
+        )
+
+        masked_output = from_thread.run(
+            run_output_rails,
+            itinerary_string
+        )
+
+        # Validate the masked JSON again
+        itinerary = TravelItinerary.model_validate_json(
+            masked_output
+        )
+
+        itinerary_json = itinerary.model_dump(mode="json")
+
+    except GuardrailBlockedError:
+        logger.warning("TripWise output blocked by NeMo")
+
+        raise HTTPException(
+            status_code=502,
+            detail="Generated itinerary failed output security checks."
+        )
+
+    except Exception:
+        logger.exception("NeMo output verification failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Output security verification is unavailable."
+        )
+
+    # 9. Save or update itinerary
     try:
         existing_itinerary = db.query(Itinerary).filter(
             Itinerary.trip_id == trip.id
@@ -153,13 +247,14 @@ def create_trip_itinerary(
             detail="Failed to save itinerary"
         )
 
-    # 7. Return result
+    # 10. Return result
     return {
         "message": "Itinerary generated successfully",
         "itinerary_id": existing_itinerary.id,
         "trip_id": trip.id,
         "itinerary": itinerary_json
     }
+
 
 @agent_router.get("/trips/{trip_id}/itinerary")
 def get_saved_itinerary(

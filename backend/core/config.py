@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str
     GROQ_MODEL: str
 
+    GROQ_SAFEGUARD_MODEL: str = "openai/gpt-oss-safeguard-20b"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8"
