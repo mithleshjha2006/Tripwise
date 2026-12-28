@@ -20,6 +20,6 @@ def create_access_token(user_email:str):
     return token
 
 def verify_token(token:str):
-    verification_token = jwt.decode(token,SECRET_KEY,algorithms=ALGORITHM)
+    verification_token = jwt.decode(token,SECRET_KEY,algorithms=[ALGORITHM])
     return verification_token
 

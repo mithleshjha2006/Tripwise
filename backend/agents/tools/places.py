@@ -3,8 +3,7 @@ import logging
 from groq import APIError
 from langchain_core.tools import tool
 
-from backend.agents.client import groq_client
-from backend.core.config import settings
+from backend.agents.client import SEARCH_MODELS, groq_chat_with_fallback
 
 
 logger = logging.getLogger(__name__)
@@ -41,20 +40,21 @@ def search_places(location: str, interests: str) -> str:
             Do not invent prices, opening hours or other details.
             Clearly mention when information is unavailable.
             Include reliable sources for your findings.
+            Keep the response concise (under 250 words).
             """
         }
     ]
 
     try:
-        response = groq_client.chat.completions.create(
-            model=settings.GROQ_MODEL,
+        response = groq_chat_with_fallback(
+            SEARCH_MODELS,
             messages=messages,
             tools=[
                 {"type": "browser_search"}
             ],
             tool_choice="required",
             reasoning_effort="low",
-            max_completion_tokens=2048
+            max_completion_tokens=800
         )
 
         result = response.choices[0].message.content

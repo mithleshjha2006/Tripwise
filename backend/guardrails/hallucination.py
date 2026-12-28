@@ -2,17 +2,15 @@
 import json
 import logging
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from backend.agents.client import groq_client
-from backend.core.config import settings
+from backend.agents.client import VERIFIER_MODELS, groq_chat_with_fallback
 from backend.schemas.itinerary import TravelItinerary
 
 
 logger = logging.getLogger(__name__)
 
 
-# 1. Model for an unsupported claim
 class UnsupportedClaim(BaseModel):
     claim: str = Field(
         min_length=1,
@@ -25,7 +23,6 @@ class UnsupportedClaim(BaseModel):
     )
 
 
-# 2. Model for the overall grounding decision
 class GroundingDecision(BaseModel):
 
     grounded: bool
@@ -35,6 +32,22 @@ class GroundingDecision(BaseModel):
     )
 
     rationale: str
+
+    @field_validator("unsupported_claims", mode="before")
+    @classmethod
+    def normalize_unsupported_claims(cls, value):
+        if not isinstance(value, list):
+            return value
+        normalized = []
+        for item in value:
+            if isinstance(item, str) and item.strip():
+                normalized.append({
+                    "claim": item.strip(),
+                    "reason": "Not supported by the supplied research"
+                })
+            else:
+                normalized.append(item)
+        return normalized
 
     @model_validator(mode="after")
     def validate_grounding_result(self):
@@ -47,7 +60,6 @@ class GroundingDecision(BaseModel):
         return self
 
 
-# 3. Verification policy
 GROUNDING_POLICY = """
 You are a factual verification system for TripWise,
 an AI travel-planning application.
@@ -63,8 +75,7 @@ VERIFICATION RULES:
 1. Verify attraction names and their locations against research.
 2. Verify attraction descriptions against research.
 3. Verify opening hours when specific hours are provided.
-4. Verify entry fees and prices when presented as factual,
-   confirmed prices.
+4. Verify prices only when a description explicitly claims a confirmed or official per-person price. Do NOT flag numeric values in estimated_cost_inr, estimated_day_cost_inr, or cost_breakdown (those are group estimates for all travelers combined).
 5. Verify specific weather forecasts and transport information.
 6. Verify other material, checkable travel-related claims.
 
@@ -76,8 +87,10 @@ DO NOT FLAG:
    directly in the user's request.
 4. Estimated food, accommodation and transport costs merely
    because exact prices are unavailable.
-5. Activity costs explicitly represented as estimates.
+5. Values in estimated_cost_inr, estimated_day_cost_inr, and cost_breakdown fields (these fields are estimates by definition, unless the description claims a price is confirmed or official).
 6. Clearly labelled assumptions or approximations.
+7. Routine travel logistics such as arrival, check-in, meals, lunch, dinner, local transport, café stops, market walks, rest, holiday or evening celebrations, or departure activities, unless they state a fabricated specific business name, confirmed price, or exact timetable.
+8. Activity costs equal to (or approximating) a per-person research fee multiplied by number_of_travelers. Always account for group size when comparing costs to per-person prices in research.
 
 IMPORTANT:
 
@@ -95,11 +108,10 @@ IMPORTANT:
 DECISION:
 
 grounded = true:
-All material factual claims are supported by the research.
+All material factual claims (attraction names, locations, confirmed prices, opening hours, weather forecasts) are supported by the research. Routine logistics and estimated costs do not make an itinerary ungrounded.
 
 grounded = false:
-At least one material factual claim is unsupported,
-or there is insufficient evidence to verify the itinerary.
+At least one material factual claim (fabricated attraction, wrong location, or unverified confirmed price, opening hour, or weather forecast) is unsupported.
 
 Return exactly one JSON object with these fields:
 
@@ -109,11 +121,18 @@ Return exactly one JSON object with these fields:
     "rationale": "Explanation of the verification result"
 }
 
+When grounded is false, each item in unsupported_claims must be an object:
+
+{
+    "claim": "The unsupported factual claim",
+    "reason": "Why the supplied research does not support it"
+}
+
+Never put plain strings inside unsupported_claims.
 Return JSON only. No markdown or additional text.
 """
 
 
-# 4. Verify itinerary against research evidence
 def verify_itinerary_grounding(
     user_request: str,
     itinerary: TravelItinerary,
@@ -121,12 +140,10 @@ def verify_itinerary_grounding(
     research_sources: list
 ) -> GroundingDecision:
 
-    # Convert itinerary into JSON
     itinerary_json = itinerary.model_dump_json(
         indent=2
     )
 
-    # Serialize actual research source URLs
     sources_json = json.dumps(
         research_sources,
         ensure_ascii=False,
@@ -144,6 +161,9 @@ def verify_itinerary_grounding(
             "content": f"""
 USER REQUEST:
 {user_request}
+
+NUMBER OF TRAVELERS: {itinerary.number_of_travelers}
+(All numeric cost fields in the itinerary are ESTIMATES for all {itinerary.number_of_travelers} travelers combined — so {itinerary.number_of_travelers}x a per-person fee for {itinerary.number_of_travelers} travelers is CORRECT and must NOT be flagged.)
 
 GENERATED ITINERARY:
 {itinerary_json}
@@ -164,11 +184,12 @@ Return the grounding decision as JSON.
         }
     ]
 
-    # Call Groq for verification
-    response = groq_client.chat.completions.create(
-        model=settings.GROQ_MODEL,
+    response = groq_chat_with_fallback(
+        VERIFIER_MODELS,
         messages=messages,
         temperature=0,
+        reasoning_effort="low",
+        max_completion_tokens=350,
         response_format={
             "type": "json_object"
         }
@@ -181,7 +202,6 @@ Return the grounding decision as JSON.
             "Groq returned an empty grounding verification response"
         )
 
-    # Validate the returned JSON using Pydantic
     decision = GroundingDecision.model_validate_json(
         raw_response
     )

@@ -1,12 +1,14 @@
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from nemoguardrails import Guardrails, RailsConfig
 from nemoguardrails.rails.llm.options import RailStatus, RailType
 
+from backend.core.config import settings
 
-# Locate the TripWise config directory independently of the working directory.
+
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
 
@@ -19,6 +21,8 @@ def get_nemo_guardrails() -> Guardrails:
     """
     Load NeMo configuration and create one reusable Guardrails instance.
     """
+
+    os.environ.setdefault("GROQ_API_KEY", settings.GROQ_API_KEY)
 
     config = RailsConfig.from_path(str(CONFIG_DIR))
 

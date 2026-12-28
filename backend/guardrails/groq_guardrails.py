@@ -1,5 +1,4 @@
-from backend.agents.client import groq_client
-from backend.core.config import settings
+from backend.agents.client import SAFEGUARD_MODELS, groq_chat_with_fallback
 from typing import Literal
 from pydantic import BaseModel
 
@@ -213,13 +212,13 @@ Return JSON only.
 """
 
 def check_prompt_safety(text:str):
-    response = groq_client.chat.completions.create(model=settings.GROQ_SAFEGUARD_MODEL,messages=[{
+    response = groq_chat_with_fallback(SAFEGUARD_MODELS,messages=[{
         "role":"system",
         "content":POLICY
     },{
         "role":"user",
         "content":text
-    }],temperature=0,response_format={"type":"json_object"})
+    }],temperature=0,max_completion_tokens=200,reasoning_effort="low",response_format={"type":"json_object"})
     
     raw_response = response.choices[0].message.content
     decision = SafeguardDecision.model_validate_json(raw_response)

@@ -2,13 +2,16 @@
 import json
 import logging
 
+import httpx
 from anyio import from_thread
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.database.connection import get_db
+from backend.core.config import settings
 from backend.core.dependencies import get_current_user
+from backend.services.email import send_itinerary_email
 
 from backend.models.users import User
 from backend.models.trip import Trip
@@ -44,7 +47,6 @@ def create_trip_itinerary(
     current_user: User = Depends(get_current_user)
 ):
 
-    # 1. Find trip and verify ownership
     trip = db.query(Trip).filter(
         Trip.id == trip_id,
         Trip.user_id == current_user.id
@@ -56,7 +58,6 @@ def create_trip_itinerary(
             detail="Trip not found"
         )
 
-    # 2. Calculate trip duration
     duration_days = (
         trip.end_date - trip.start_date
     ).days + 1
@@ -67,14 +68,24 @@ def create_trip_itinerary(
             detail="Invalid trip dates"
         )
 
-    # 3. Construct request using database details
+    recipient_email = str(request.email) if request.email else None
+
+    personal_lines = []
+    if request.full_name:
+        personal_lines.append(f"Traveler name: {request.full_name}.")
+    if recipient_email:
+        personal_lines.append(f"Traveler email: {recipient_email}")
+    if request.phone_number:
+        personal_lines.append(f"Traveler phone: {request.phone_number}")
+    personal_info = ("\n    " + "\n    ".join(personal_lines)) if personal_lines else ""
+
     user_request = f"""
     Plan a complete trip with these requirements:
-
+{personal_info}
     Destination: {trip.destination}
     Start date: {trip.start_date}
     End date: {trip.end_date}
-    Duration: {duration_days} days
+    Duration: {duration_days} days (inclusive: {trip.start_date} through {trip.end_date})
     Number of travelers: {request.number_of_travelers}
     Total budget: INR {trip.budget}
     Interests: {request.interests}
@@ -84,12 +95,12 @@ def create_trip_itinerary(
     wherever realistically possible.
     """
 
-    # 4. Run NeMo input rails (Presidio PII masking)
     try:
         user_request = from_thread.run(
             run_input_rails,
             user_request
         )
+        masked_input = user_request
 
     except GuardrailBlockedError:
         logger.warning("TripWise input blocked by NeMo")
@@ -107,7 +118,6 @@ def create_trip_itinerary(
             detail="Input security verification is unavailable."
         )
 
-    # 5. Check request safety using Groq Safeguard
     try:
         safety_decision = check_prompt_safety(user_request)
 
@@ -130,9 +140,11 @@ def create_trip_itinerary(
             detail="This request cannot be processed. Please revise your request."
         )
 
-    # 6. Generate structured itinerary
     try:
-        itinerary = generate_travel_plan(user_request)
+        itinerary = generate_travel_plan(
+            user_request,
+            duration_days=duration_days
+        )
 
     except Exception:
         logger.exception("TripWise itinerary generation failed")
@@ -142,7 +154,6 @@ def create_trip_itinerary(
             detail="Unable to generate itinerary. Please try again."
         )
 
-    # 7. Validate the generated itinerary
     if len(itinerary.days) != duration_days:
         raise HTTPException(
             status_code=502,
@@ -166,14 +177,12 @@ def create_trip_itinerary(
             detail="AI generated invalid cost values. Please retry."
         )
 
-    # Calculate total using Python, not the LLM
     calculated_total = sum(cost_values)
 
     updated_breakdown = costs.model_copy(
         update={"total_estimated_cost": calculated_total}
     )
 
-    # Ensure database trip details remain authoritative
     itinerary = itinerary.model_copy(
         update={
             "destination": trip.destination,
@@ -185,7 +194,6 @@ def create_trip_itinerary(
 
     itinerary_json = itinerary.model_dump(mode="json")
 
-    # 8. Run NeMo output rails (Presidio PII masking)
     try:
         itinerary_string = json.dumps(
             itinerary_json,
@@ -197,7 +205,6 @@ def create_trip_itinerary(
             itinerary_string
         )
 
-        # Validate the masked JSON again
         itinerary = TravelItinerary.model_validate_json(
             masked_output
         )
@@ -220,7 +227,6 @@ def create_trip_itinerary(
             detail="Output security verification is unavailable."
         )
 
-    # 9. Save or update itinerary
     try:
         existing_itinerary = db.query(Itinerary).filter(
             Itinerary.trip_id == trip.id
@@ -247,11 +253,48 @@ def create_trip_itinerary(
             detail="Failed to save itinerary"
         )
 
-    # 10. Return result
+    email_status = None
+    if recipient_email:
+        has_smtp = bool(settings.SMTP_EMAIL and settings.SMTP_APP_PASSWORD)
+        if not has_smtp and not settings.RESEND_API_KEY:
+            email_status = {
+                "sent": False,
+                "reason": "No email provider configured in .env"
+            }
+        else:
+            try:
+                email_response = send_itinerary_email(
+                    recipient_email,
+                    itinerary_json
+                )
+                email_status = {
+                    "sent": True,
+                    "provider": email_response.get("provider"),
+                    "email_id": email_response.get("id")
+                }
+            except httpx.HTTPStatusError as exc:
+                logger.exception("Failed to send itinerary email via Resend")
+                try:
+                    detail = exc.response.json().get("message")
+                except ValueError:
+                    detail = exc.response.text
+                email_status = {
+                    "sent": False,
+                    "reason": detail or f"Resend HTTP {exc.response.status_code}"
+                }
+            except Exception as exc:
+                logger.exception("Failed to send itinerary email via Resend")
+                email_status = {
+                    "sent": False,
+                    "reason": f"Failed to send email via Resend ({type(exc).__name__})"
+                }
+
     return {
         "message": "Itinerary generated successfully",
         "itinerary_id": existing_itinerary.id,
         "trip_id": trip.id,
+        "masked_input": masked_input,
+        "email_status": email_status,
         "itinerary": itinerary_json
     }
 

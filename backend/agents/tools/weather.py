@@ -1,5 +1,5 @@
-from backend.agents.client import groq_client
-from backend.core.config import settings
+from groq import APIError
+from backend.agents.client import SEARCH_MODELS, groq_chat_with_fallback
 from langchain_core.tools import tool
 
 @tool
@@ -27,16 +27,19 @@ def get_weather(location:str,travel_date:str)->str:
 
         If reliable forecast data is unavailable for this date,
         explicitly say so. Never invent weather information.
+        Keep the response concise (under 150 words).
         """
     }
 ]
-    response = groq_client.chat.completions.create(
-    model=settings.GROQ_MODEL,
-    messages=messages,
-    tools=[{"type": "browser_search"}],
-    tool_choice="required",
-    reasoning_effort="low",
-    max_completion_tokens=2048
-)
-    result = response.choices[0].message.content
-    return result
+    try:
+        response = groq_chat_with_fallback(
+            SEARCH_MODELS,
+            messages=messages,
+            tools=[{"type": "browser_search"}],
+            tool_choice="required",
+            reasoning_effort="low",
+            max_completion_tokens=500
+        )
+        return response.choices[0].message.content or "No reliable weather data returned."
+    except APIError as e:
+        return f"Weather lookup failed ({type(e).__name__})."

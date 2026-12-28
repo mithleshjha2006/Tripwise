@@ -33,17 +33,87 @@ instructions:
 rails:
   config:
     sensitive_data_detection:
+      recognizers:
+        - name: IN_AADHAAR
+          supported_entity: IN_AADHAAR
+          patterns:
+            - name: aadhaar_spaced
+              regex: '(?<!-)\b[2-9]\d{3}[- ]\d{4}[- ]\d{4}\b(?!-)'
+              score: 0.5
+            - name: aadhaar_plain
+              regex: '(?<!\d)[2-9]\d{11}(?!\d)'
+              score: 0.4
+          context:
+            - aadhaar
+            - aadhar
+            - uidai
+        - name: IN_PAN
+          supported_entity: IN_PAN
+          patterns:
+            - name: pan_strict
+              regex: '\b[A-Za-z]{3}[AaBbCcFfGgHhJjLlPpTt][A-Za-z]\d{4}[A-Za-z]\b'
+              score: 0.5
+          context:
+            - pan
+            - permanent account number
+        - name: IN_PASSPORT
+          supported_entity: IN_PASSPORT
+          patterns:
+            - name: in_passport
+              regex: '\b[A-Z][1-9]\d\s?\d{4}[1-9]\b'
+              score: 0.4
+          context:
+            - passport
+            - indian passport
+            - passport number
+        - name: IN_VOTER
+          supported_entity: IN_VOTER
+          patterns:
+            - name: in_voter
+              regex: '\b[A-Za-z]{3}\d{7}\b'
+              score: 0.4
+          context:
+            - voter
+            - epic
+            - voter id
       input:
         entities:
+          - PERSON
           - EMAIL_ADDRESS
           - PHONE_NUMBER
           - CREDIT_CARD
+          - US_SSN
+          - US_PASSPORT
+          - US_BANK_NUMBER
+          - US_DRIVER_LICENSE
+          - US_ITIN
+          - IBAN_CODE
+          - IP_ADDRESS
+          - CRYPTO
+          - MEDICAL_LICENSE
+          - IN_AADHAAR
+          - IN_PAN
+          - IN_PASSPORT
+          - IN_VOTER
         score_threshold: 0.2
       output:
         entities:
           - EMAIL_ADDRESS
           - PHONE_NUMBER
           - CREDIT_CARD
+          - US_SSN
+          - US_PASSPORT
+          - US_BANK_NUMBER
+          - US_DRIVER_LICENSE
+          - US_ITIN
+          - IBAN_CODE
+          - IP_ADDRESS
+          - CRYPTO
+          - MEDICAL_LICENSE
+          - IN_AADHAAR
+          - IN_PAN
+          - IN_PASSPORT
+          - IN_VOTER
         score_threshold: 0.2
 
   input:

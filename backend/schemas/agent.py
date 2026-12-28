@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class AgentPlanRequest(BaseModel):
@@ -13,4 +13,18 @@ class AgentPlanRequest(BaseModel):
         default="sightseeing, nature and local culture",
         min_length=1,
         max_length=500
+    )
+
+    full_name: str | None = Field(
+        default=None,
+        max_length=100
+    )
+
+    email: EmailStr | None = Field(
+        default=None
+    )
+
+    phone_number: str | None = Field(
+        default=None,
+        max_length=30
     )

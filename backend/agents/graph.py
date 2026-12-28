@@ -2,25 +2,40 @@
 import json
 import re
 
+from groq import APIError
 from langchain_core.messages import SystemMessage, ToolMessage, AIMessage
 from langgraph.graph import StateGraph, MessagesState, START, END
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from backend.agents.client import llm
+from backend.agents.client import (
+    AGENT_MODELS,
+    build_chat_model,
+    call_with_model_fallback,
+)
 from backend.agents.tools.budget import calculate_trip_budget
 from backend.agents.tools.weather import get_weather
 from backend.agents.tools.places import search_places
 
 
-# Register tools
 tools = [
     calculate_trip_budget,
     get_weather,
     search_places
 ]
 
-# Bind tools to Groq
-llm_with_tools = llm.bind_tools(tools)
+agent_llms = {
+    model: build_chat_model(
+        model=model,
+        temperature=0.2,
+        max_tokens=768,
+        timeout=30,
+        max_retries=0,
+        reasoning_effort="low",
+    ).bind_tools(tools)
+    for model in AGENT_MODELS
+}
+
+llm_with_tools = agent_llms[AGENT_MODELS[0]]
 
 
 SYSTEM_PROMPT = """
@@ -35,17 +50,17 @@ Rules:
 4. Use actual tool results in your recommendations.
 5. Never invent weather forecasts, opening hours or verified prices.
 6. Clearly distinguish estimates from verified information.
-7. Do not call the same tool repeatedly without a reason.
+7. Do not call the same tool repeatedly if it returns an error or rate-limit message.
 8. If information is unavailable, say so.
 9. Do not claim that reservations or bookings have been made.
 10. Preserve source URLs returned by research tools.
 11. Never invent source URLs.
+12. Call needed tools together in one step and keep your final summary concise (under 200 words).
 
 Gather useful information for the final itinerary.
 """
 
 
-# LLM node
 def call_model(state: MessagesState):
 
     messages = [
@@ -53,12 +68,16 @@ def call_model(state: MessagesState):
         *state["messages"]
     ]
 
-    response = llm_with_tools.invoke(messages)
+    response = call_with_model_fallback(
+        models=AGENT_MODELS,
+        invoke_fn=lambda model, _: agent_llms[model].invoke(messages),
+        retry_exceptions=(APIError,),
+        label="Agent",
+    )
 
     return {"messages": [response]}
 
 
-# Build graph
 builder = StateGraph(MessagesState)
 
 builder.add_node("agent", call_model)
@@ -93,7 +112,6 @@ def extract_source_urls(content: str) -> list[str]:
     unique_urls = []
 
     for url in urls:
-        # Remove punctuation commonly attached to URLs in text.
         url = url.rstrip(".,;:!?)]}")
 
         if url not in unique_urls:
@@ -127,7 +145,6 @@ def run_tripwise_research(user_request: str) -> dict:
 
     seen_sources = set()
 
-    # Collect complete tool results and source URLs
     for message in messages:
 
         if isinstance(message, ToolMessage):
@@ -141,12 +158,10 @@ def run_tripwise_research(user_request: str) -> dict:
                     default=str
                 )
 
-            # Preserve the complete tool result
             research_results.append(
                 f"TOOL: {message.name}\nRESULT: {content}"
             )
 
-            # Extract URLs from the tool result
             urls = extract_source_urls(content)
 
             for url in urls:
@@ -159,7 +174,6 @@ def run_tripwise_research(user_request: str) -> dict:
                         "url": url
                     })
 
-    # Extract final LLM response
     final_response = ""
 
     for message in reversed(messages):
@@ -175,7 +189,6 @@ def run_tripwise_research(user_request: str) -> dict:
     }
 
 
-# Backward-compatible function
 def run_tripwise_agent(user_request: str) -> str:
 
     result = run_tripwise_research(user_request)
