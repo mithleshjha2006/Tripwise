@@ -1,0 +1,1652 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TripWise Studio</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --surface-soft: #faf8f4;
+    --ink: #1a2421;
+    --muted: #5b6964;
+    --border: #e4ded1;
+    --accent: #0f6b5b;
+    --accent-dark: #0a4e42;
+    --accent-soft: #e6f3f0;
+    --warm: #c8643a;
+    --warm-soft: #fbefe9;
+    --danger: #b42318;
+    --danger-soft: #fef2f1;
+    --ok: #156d3e;
+    --ok-soft: #eaf6ef;
+    --radius: 14px;
+    --shadow: 0 6px 24px rgba(26, 36, 33, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9em;
+    background: #efece4;
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), #1b8f79);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 17px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .brand p { margin: 0; font-size: 11.5px; color: var(--muted); }
+  .top-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .api-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+  }
+  .api-pill label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .api-pill input {
+    border: 0;
+    background: transparent;
+    width: 168px;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warm-soft); color: var(--warm); }
+  .badge.err { background: var(--danger-soft); color: var(--danger); }
+  .badge.info { background: var(--accent-soft); color: var(--accent-dark); }
+  .badge.neutral { background: #eeece6; color: var(--muted); }
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 22px 40px;
+  }
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 880px) {
+    .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .stepper { grid-template-columns: 1fr; }
+    .container { padding: 14px 14px 32px; }
+  }
+  .step-btn {
+    text-align: left;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 13px;
+    padding: 12px 13px;
+    cursor: pointer;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    transition: all 0.15s ease;
+    box-shadow: 0 2px 10px rgba(26, 36, 33, 0.03);
+  }
+  .step-btn:hover { border-color: var(--accent); }
+  .step-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(15, 107, 91, 0.2);
+  }
+  .step-btn.done:not(.active) {
+    border-color: #b7dec9;
+    background: #f5fbf7;
+  }
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 13px;
+    background: #eeece6;
+    color: var(--muted);
+  }
+  .step-btn.active .step-num {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+  .step-btn.done:not(.active) .step-num {
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+  .step-text strong { display: block; font-size: 13.5px; line-height: 1.25; }
+  .step-text span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .step-btn.active .step-text span { color: rgba(255, 255, 255, 0.82); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .narrow { max-width: 640px; margin: 0 auto; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 900px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 {
+    margin: 0 0 6px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 23px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .step-kicker {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent-dark);
+    background: var(--accent-soft);
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .subtitle { margin: 0 0 18px; font-size: 13.5px; color: var(--muted); }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .field input, .field textarea, .field select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-soft);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus {
+    border-color: var(--accent);
+    background: #fff;
+  }
+  .field textarea { resize: vertical; min-height: 76px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn:hover:not(:disabled) { background: var(--accent-dark); }
+  .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn.secondary {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border);
+  }
+  .btn.secondary:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent-dark);
+    background: var(--surface-soft);
+  }
+  .btn.warm { background: var(--warm); }
+  .btn.warm:hover:not(:disabled) { background: #a84e28; }
+  .btn.danger { background: var(--danger); }
+  .btn.danger:hover:not(:disabled) { background: #8f1c13; }
+  .btn.sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+  .step-footer {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .status-metric {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .status-metric .label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .status-metric .value {
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 5px;
+    word-break: break-word;
+  }
+  .callout {
+    background: var(--accent-soft);
+    border: 1px solid #bfded7;
+    color: var(--accent-dark);
+    border-radius: 11px;
+    padding: 11px 14px;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  .callout.warm {
+    background: var(--warm-soft);
+    border-color: #ecc6b5;
+    color: #7c3518;
+  }
+  .trip-summary {
+    background: linear-gradient(125deg, #0f6b5b 0%, #154e45 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .trip-summary strong { font-family: Georgia, serif; font-size: 19px; display: block; }
+  .trip-summary span { font-size: 12.5px; color: rgba(255, 255, 255, 0.85); }
+  .trip-list { display: grid; gap: 11px; margin-top: 12px; }
+  .trip-item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 15px;
+    background: var(--surface-soft);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .trip-item.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .trip-meta h4 { margin: 0 0 3px; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+  .trip-meta p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .masked-box {
+    background: #1b2421;
+    color: #e8efec;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    line-height: 1.65;
+  }
+  .pii-token {
+    display: inline-block;
+    background: var(--warm);
+    color: #fff;
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-weight: 700;
+    font-size: 11.5px;
+  }
+  .day-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    background: var(--surface-soft);
+    margin-bottom: 12px;
+  }
+  .day-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    align-items: center;
+  }
+  .activity {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .activity strong { display: block; font-size: 13.5px; }
+  .activity span { font-size: 12.5px; color: var(--muted); }
+  .activity .cost { white-space: nowrap; font-weight: 700; font-size: 13px; color: var(--accent-dark); }
+  .bar-row { margin-bottom: 9px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+  .bar-track { height: 8px; border-radius: 999px; background: #e9e4da; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #2ca58d); }
+  .empty {
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  pre.json-view {
+    background: #1b2421;
+    color: #dbe8e3;
+    padding: 14px;
+    border-radius: 12px;
+    overflow: auto;
+    max-height: 360px;
+    font-size: 12px;
+    margin: 12px 0 0;
+  }
+  .method {
+    display: inline-block;
+    min-width: 60px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 7px;
+    border-radius: 6px;
+    letter-spacing: 0.04em;
+  }
+  .method.GET { background: #e2effa; color: #154e80; }
+  .method.POST { background: #e5f4ec; color: #136139; }
+  .method.PUT { background: #fdf1e2; color: #9a520c; }
+  .method.DELETE { background: #fbe9e8; color: #9f2219; }
+  .path-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 600; }
+  .endpoint-list { display: grid; gap: 8px; }
+  .endpoint-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .sys-drawer {
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    box-shadow: var(--shadow);
+  }
+  .sys-drawer > summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 13.5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+  }
+  .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    display: inline-block;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast-wrap {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 50;
+    display: grid;
+    gap: 8px;
+    max-width: 360px;
+  }
+  .toast {
+    background: #1b2421;
+    color: #fff;
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+  }
+  .toast.error { background: var(--danger); }
+  .toast.success { background: var(--ok); }
+  ul.clean { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; }
+  ul.clean li { margin-bottom: 5px; }
+  .banner {
+    background: var(--warm-soft);
+    border: 1px solid #ecc6b5;
+    color: #7c3518;
+    border-radius: 12px;
+    padding: 12px 15px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .banner.show { display: block; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo">T</div>
+      <div>
+        <h1>TripWise Studio</h1>
+        <p>Register &rarr; Authorize &rarr; Trip Details &rarr; AI Itinerary &rarr; Trips CRUD</p>
+      </div>
+    </div>
+    <div class="top-controls">
+      <div class="api-pill">
+        <label for="apiBaseInput">API</label>
+        <input id="apiBaseInput" type="text" value="http://127.0.0.1:8000" aria-label="Backend API base URL">
+      </div>
+      <span id="serverBadge" class="badge neutral">API unchecked</span>
+      <span id="authBadge" class="badge neutral">Signed out</span>
+      <button id="logoutBtn" class="btn secondary sm" style="display:none;">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="corsBanner" class="banner"></div>
+
+  <nav class="stepper" aria-label="TripWise workflow">
+    <button class="step-btn active" data-step="register">
+      <span class="step-num" id="num-register">1</span>
+      <span class="step-text">
+        <strong>Register</strong>
+        <span>POST /users/register</span>
+      </span>
+    </button>
+    <button class="step-btn" data-step="authorize">
+      <span class="step-num" id="num-authorize">2</span>
+      <span class="step-text">
+        <strong>Authorize</strong>
+        <span>POST /users/login (JWT)</span>
+      </span>
+    </button>
+    <button class="step-btn" data-step="trip">
+      <span class="step-num" id="num-trip">3</span>
+      <span class="step-text">
+        <strong>Trip Details</strong>
+        <span>POST /trips/</span>
+      </span>
+    </button>
+    <button class="step-btn" data-step="itinerary">
+      <span class="step-num" id="num-itinerary">4</span>
+      <span class="step-text">
+        <strong>Create Itinerary</strong>
+        <span>POST /agent/trips/{id}/plan</span>
+      </span>
+    </button>
+    <button class="step-btn" data-step="crud">
+      <span class="step-num" id="num-crud">5</span>
+      <span class="step-text">
+        <strong>Trips CRUD</strong>
+        <span>GET / PUT / DELETE</span>
+      </span>
+    </button>
+  </nav>
+
+  <section id="panel-register" class="panel active">
+    <div class="narrow">
+      <div class="card">
+        <span class="step-kicker">Step 1 of 5 &bull; POST /users/register</span>
+        <h2>Create your TripWise account</h2>
+        <p class="subtitle">Registers a new traveler in PostgreSQL with an Argon2-hashed password. After registering, you'll automatically move to Authorize.</p>
+        <form id="registerForm">
+          <div class="field">
+            <label for="regEmail">Email address</label>
+            <input id="regEmail" type="email" required placeholder="traveler@example.com">
+          </div>
+          <div class="field">
+            <label for="regPassword">Password</label>
+            <input id="regPassword" type="password" required placeholder="Choose a password">
+          </div>
+          <button type="submit" class="btn" id="regSubmitBtn" style="width:100%;">Register &amp; Continue to Authorize &rarr;</button>
+        </form>
+        <pre id="registerResult" class="json-view" style="display:none;"></pre>
+        <div class="step-footer">
+          <span style="font-size:13px;color:var(--muted);">Already have an account?</span>
+          <button type="button" class="btn secondary sm" data-goto="authorize">Skip to Step 2: Authorize &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-authorize" class="panel">
+    <div class="narrow">
+      <div class="card">
+        <span class="step-kicker">Step 2 of 5 &bull; POST /users/login</span>
+        <h2>Authorize with Bearer JWT</h2>
+        <p class="subtitle">Submits OAuth2 form data (<code>username</code> and <code>password</code>) to receive your JWT access token. Every trip and AI endpoint uses this token automatically.</p>
+        <div id="sessionCard" class="callout" style="display:none;">
+          <strong id="sessionUser"></strong>
+          <div id="sessionExp" style="font-size:12px;margin-top:2px;"></div>
+        </div>
+        <form id="loginForm">
+          <div class="field">
+            <label for="loginEmail">Email (OAuth2 username)</label>
+            <input id="loginEmail" type="email" required placeholder="traveler@example.com">
+          </div>
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" required placeholder="Your password">
+          </div>
+          <button type="submit" class="btn" id="loginSubmitBtn" style="width:100%;">Authorize &amp; Continue to Trip Details &rarr;</button>
+        </form>
+        <div class="step-footer">
+          <button type="button" class="btn secondary sm" data-goto="register">&larr; Back to Register</button>
+          <button type="button" class="btn secondary sm" data-goto="trip" id="goTripFromAuthBtn">Next: Trip Details &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-trip" class="panel">
+    <div class="narrow">
+      <div class="card">
+        <span class="step-kicker">Step 3 of 5 &bull; POST /trips/</span>
+        <h2>Enter your trip details</h2>
+        <p class="subtitle">Save the trip destination, travel dates, and budget (INR) in PostgreSQL. Both start and end dates are counted inclusively.</p>
+        <div id="tripAuthWarn" class="callout warm" style="display:none;">You are not signed in yet. Complete Step 2 (Authorize) first so the request includes your Bearer token.</div>
+        <form id="createTripForm">
+          <div class="field">
+            <label for="tripDest">Destination</label>
+            <input id="tripDest" type="text" required placeholder="Kasol, Goa, Jaipur, Italy...">
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="tripStart">Start date</label>
+              <input id="tripStart" type="date" required>
+            </div>
+            <div class="field">
+              <label for="tripEnd">End date</label>
+              <input id="tripEnd" type="date" required>
+            </div>
+          </div>
+          <div id="tripDurationPreview" style="font-size:12.5px;color:var(--accent-dark);font-weight:600;margin:-6px 0 12px;display:none;"></div>
+          <div class="field">
+            <label for="tripBudget">Total budget (INR)</label>
+            <input id="tripBudget" type="number" min="1" required placeholder="25000">
+          </div>
+          <button type="submit" class="btn" id="createTripBtn" style="width:100%;">Save Trip &amp; Continue to Create Itinerary &rarr;</button>
+        </form>
+        <pre id="createTripResult" class="json-view" style="display:none;"></pre>
+        <div class="step-footer">
+          <button type="button" class="btn secondary sm" data-goto="authorize">&larr; Back to Authorize</button>
+          <div class="btn-row">
+            <button type="button" class="btn secondary sm" data-goto="itinerary">Use existing trip &rarr;</button>
+            <button type="button" class="btn secondary sm" data-goto="crud">Trips CRUD</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-itinerary" class="panel">
+    <div class="grid-2" style="align-items:start;">
+      <div class="card">
+        <span class="step-kicker">Step 4 of 5 &bull; POST /agent/trips/{trip_id}/plan</span>
+        <h2>Create AI trip itinerary</h2>
+        <p class="subtitle">Masks your personal info with NeMo Guardrails, checks prompt safety, runs LangGraph web research, verifies grounding, and emails the itinerary.</p>
+
+        <div id="selectedTripBanner" class="trip-summary" style="display:none;">
+          <div>
+            <strong id="selTripDest"></strong>
+            <span id="selTripMeta"></span>
+          </div>
+          <span class="badge" style="background:rgba(255,255,255,0.18);color:#fff;" id="selTripBadge"></span>
+        </div>
+
+        <form id="planForm">
+          <div class="grid-2">
+            <div class="field">
+              <label for="planTripSelect">Select trip</label>
+              <select id="planTripSelect" required>
+                <option value="">No trips loaded yet</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="planTravelers">Number of travelers (1-20)</label>
+              <input id="planTravelers" type="number" min="1" max="20" value="2" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="planInterests">Interests</label>
+            <textarea id="planInterests" maxlength="500" required>sightseeing, nature and local culture</textarea>
+          </div>
+
+          <div class="card" style="background:var(--warm-soft);border-color:#ecc6b5;box-shadow:none;padding:14px;margin-bottom:16px;">
+            <h3 style="color:#7c3518;margin-bottom:3px;">Personal Information (Masked Before AI)</h3>
+            <p class="subtitle" style="color:#8f4526;margin-bottom:10px;font-size:12.5px;">Sent through NeMo PII masking. Your email is used in memory only to send the final itinerary.</p>
+            <div class="field">
+              <label for="planName">Full name</label>
+              <input id="planName" type="text" maxlength="100" placeholder="Rahul Sharma">
+            </div>
+            <div class="grid-2">
+              <div class="field" style="margin-bottom:0;">
+                <label for="planEmail">Email (receives itinerary)</label>
+                <input id="planEmail" type="email" placeholder="recipient@gmail.com">
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="planPhone">Phone number</label>
+                <input id="planPhone" type="text" maxlength="30" placeholder="+91 9876543210">
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" id="planSubmitBtn" class="btn warm" style="width:100%;">Mask PII &amp; Generate Itinerary</button>
+        </form>
+
+        <div class="step-footer">
+          <button type="button" class="btn secondary sm" data-goto="trip">&larr; Back to Trip Details</button>
+          <button type="button" class="btn secondary sm" data-goto="crud">Next: Manage Trips (CRUD) &rarr;</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>PII Masking &amp; Email Proof</h3>
+        <p class="subtitle">Shows the exact text forwarded to Groq Safeguard and LangGraph after NeMo masking, plus email delivery status.</p>
+        <div id="planMetaEmpty" class="empty">Submit the form to inspect <code>masked_input</code> and <code>email_status</code>.</div>
+        <div id="planMetaContent" style="display:none;">
+          <div id="planBadges" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
+          <div class="status-metric" style="margin-bottom:12px;">
+            <div class="label">Email Delivery Status</div>
+            <div class="value" id="emailStatusValue" style="font-size:13.5px;"></div>
+          </div>
+          <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">Masked Input Sent to AI</div>
+          <div id="maskedInputView" class="masked-box"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="itineraryResultWrap" style="margin-top:18px;display:none;">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h2 style="margin:0;">Generated Itinerary</h2>
+          <div class="btn-row">
+            <button id="togglePlanJsonBtn" class="btn secondary sm">Toggle Raw JSON</button>
+            <button type="button" class="btn sm" data-goto="crud">Manage Trips (CRUD) &rarr;</button>
+          </div>
+        </div>
+        <div id="itineraryRender"></div>
+        <pre id="planRawJson" class="json-view" style="display:none;"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-crud" class="panel">
+    <div class="grid-2" style="align-items:start;">
+      <div class="card">
+        <span class="step-kicker">Step 5 of 5 &bull; Full Trips CRUD</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
+          <h2 style="margin:0;">All Trips</h2>
+          <button id="refreshTripsBtn" class="btn secondary sm">Refresh (GET /trips/)</button>
+        </div>
+        <p class="subtitle">List, inspect, edit, delete, re-plan, or open the saved itinerary for any trip.</p>
+        <div id="tripsList" class="trip-list">
+          <div class="empty">Authorize in Step 2 and click Refresh to load your trips.</div>
+        </div>
+        <div class="step-footer">
+          <button type="button" class="btn secondary sm" data-goto="itinerary">&larr; Back to Create Itinerary</button>
+          <button type="button" class="btn sm" data-goto="trip">+ Create New Trip</button>
+        </div>
+      </div>
+
+      <div style="display:grid;gap:18px;">
+        <div class="card">
+          <h3 id="crudFormTitle">Update / Create Trip</h3>
+          <p class="subtitle" style="margin-bottom:12px;">Connected to <code>PUT /trips/{trip_id}</code> (when editing) or <code>POST /trips/</code> (when creating).</p>
+          <form id="crudTripForm">
+            <input id="editTripId" type="hidden">
+            <div class="field">
+              <label for="crudDest">Destination</label>
+              <input id="crudDest" type="text" required placeholder="Destination">
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="crudStart">Start date</label>
+                <input id="crudStart" type="date" required>
+              </div>
+              <div class="field">
+                <label for="crudEnd">End date</label>
+                <input id="crudEnd" type="date" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="crudBudget">Budget (INR)</label>
+              <input id="crudBudget" type="number" min="1" required placeholder="25000">
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn sm" id="crudSubmitBtn">Create trip</button>
+              <button type="button" class="btn secondary sm" id="cancelEditBtn" style="display:none;">Cancel edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Fetch Trip by ID</h3>
+          <p class="subtitle" style="margin-bottom:10px;">Connected to <code>GET /trips/{trip_id}</code>.</p>
+          <div class="btn-row">
+            <input id="lookupTripId" type="number" min="1" placeholder="Trip ID" style="width:120px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft);">
+            <button type="button" id="lookupTripBtn" class="btn secondary sm">Fetch trip</button>
+          </div>
+          <pre id="lookupTripResult" class="json-view" style="display:none;"></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px;" id="savedCard">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div>
+          <h2 style="margin-bottom:2px;font-size:20px;">Saved Itinerary</h2>
+          <p class="subtitle" style="margin:0;">Connected to <code>GET /agent/trips/{trip_id}/itinerary</code>.</p>
+        </div>
+        <div class="btn-row">
+          <input id="savedTripId" type="number" min="1" placeholder="Trip ID" style="width:110px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft);">
+          <button id="loadSavedBtn" class="btn sm">Load itinerary</button>
+          <button id="toggleSavedJsonBtn" class="btn secondary sm">Toggle Raw JSON</button>
+        </div>
+      </div>
+      <div id="savedMeta" style="margin-bottom:12px;"></div>
+      <div id="savedRender">
+        <div class="empty">Click &ldquo;Itinerary&rdquo; on any trip card above or enter a Trip ID.</div>
+      </div>
+      <pre id="savedRawJson" class="json-view" style="display:none;"></pre>
+    </div>
+  </section>
+
+  <details class="sys-drawer" id="sysDrawer">
+    <summary>
+      <span>System Health, All Endpoints &amp; API Request Log</span>
+      <span class="btn-row">
+        <span class="badge neutral" id="logCountBadge">0 requests</span>
+        <span style="font-size:12px;color:var(--accent-dark);">Expand &darr;</span>
+      </span>
+    </summary>
+    <div style="margin-top:16px;display:grid;gap:18px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+          <h3 style="margin:0;">System Health Checks</h3>
+          <button type="button" id="checkSystemBtn" class="btn sm">Run /, /health, /check_db</button>
+        </div>
+        <div class="grid-3">
+          <div class="status-metric"><div class="label">GET /</div><div class="value" id="statusHome">Not checked</div></div>
+          <div class="status-metric"><div class="label">GET /health</div><div class="value" id="statusHealth">Not checked</div></div>
+          <div class="status-metric"><div class="label">GET /check_db</div><div class="value" id="statusDb">Not checked</div></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h3 style="margin-bottom:8px;">Connected FastAPI Endpoints (12/12)</h3>
+          <div class="endpoint-list" id="endpointMap"></div>
+        </div>
+        <div style="display:grid;gap:14px;align-content:start;">
+          <div>
+            <h3 style="margin-bottom:8px;">PII Entities Masked (NeMo + Presidio)</h3>
+            <div class="chip-list" id="piiEntities"></div>
+          </div>
+          <div>
+            <h3 style="margin-bottom:8px;">Free Multi-Model Groq Fallback</h3>
+            <div class="endpoint-list" id="modelChains"></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+          <h3 style="margin:0;">Live API Request Log</h3>
+          <button type="button" id="clearLogBtn" class="btn secondary sm">Clear log</button>
+        </div>
+        <div id="apiLog" class="endpoint-list">
+          <div class="empty">No API calls yet.</div>
+        </div>
+      </div>
+    </div>
+  </details>
+</main>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script>
+(() => {
+  const STEPS = ["register", "authorize", "trip", "itinerary", "crud"];
+
+  const ENDPOINTS = [
+    ["GET", "/", "Welcome message"],
+    ["GET", "/health", "Health check"],
+    ["GET", "/check_db", "PostgreSQL check"],
+    ["POST", "/users/register", "Step 1: Register"],
+    ["POST", "/users/login", "Step 2: Authorize (JWT)"],
+    ["POST", "/trips/", "Step 3 / 5: Create trip"],
+    ["GET", "/trips/", "Step 5: List trips"],
+    ["GET", "/trips/{trip_id}", "Step 5: Fetch trip"],
+    ["PUT", "/trips/{trip_id}", "Step 5: Update trip"],
+    ["DELETE", "/trips/{trip_id}", "Step 5: Delete trip"],
+    ["POST", "/agent/trips/{trip_id}/plan", "Step 4: Generate itinerary"],
+    ["GET", "/agent/trips/{trip_id}/itinerary", "Step 5: Saved itinerary"]
+  ];
+
+  const PII_ENTITIES = [
+    "PERSON (input)", "EMAIL_ADDRESS", "PHONE_NUMBER", "CREDIT_CARD",
+    "US_SSN", "US_PASSPORT", "US_BANK_NUMBER", "US_DRIVER_LICENSE",
+    "US_ITIN", "IBAN_CODE", "IP_ADDRESS", "CRYPTO",
+    "MEDICAL_LICENSE", "IN_AADHAAR", "IN_PAN", "IN_PASSPORT", "IN_VOTER"
+  ];
+
+  const MODEL_CHAINS = [
+    ["Search", "gpt-oss-120b → gpt-oss-20b"],
+    ["Agent", "qwen3.8-27b → gpt-oss-20b → gpt-oss-120b"],
+    ["Planner", "qwen3.8-27b → gpt-oss-120b → gpt-oss-20b"],
+    ["Verifier", "gpt-oss-20b → qwen3.8-27b → gpt-oss-120b → safeguard-20b"],
+    ["Safeguard", "gpt-oss-safeguard-20b → gpt-oss-20b → qwen3.8-27b"]
+  ];
+
+  const TOKEN_KEY = "tripwise_jwt";
+  const BASE_KEY = "tripwise_api_base";
+
+  let tripsCache = [];
+  let activeTripId = null;
+  const completedSteps = new Set();
+  const logs = [];
+
+  const $ = (id) => document.getElementById(id);
+
+  const escapeHtml = (value) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const getApiBase = () => ($("apiBaseInput").value.trim() || "http://127.0.0.1:8000").replace(/\/+$/, "");
+  const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
+
+  function setToken(tok) {
+    if (tok) localStorage.setItem(TOKEN_KEY, tok);
+    else localStorage.removeItem(TOKEN_KEY);
+    updateAuthUi();
+  }
+
+  function toast(message, kind = "") {
+    const el = document.createElement("div");
+    el.className = `toast ${kind}`;
+    el.textContent = message;
+    $("toastWrap").appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  function showCorsBanner(show, detail = "") {
+    const banner = $("corsBanner");
+    if (!show) {
+      banner.classList.remove("show");
+      return;
+    }
+    banner.innerHTML =
+      "<strong>Could not reach the backend API.</strong> Make sure FastAPI is running on <code>" +
+      escapeHtml(getApiBase()) + "</code>. " + escapeHtml(detail);
+    banner.classList.add("show");
+  }
+
+  function decodeJwtPayload(token) {
+    try {
+      const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(atob(part));
+    } catch {
+      return null;
+    }
+  }
+
+  function inclusiveDays(start, end) {
+    const d1 = new Date(`${start}T00:00:00Z`);
+    const d2 = new Date(`${end}T00:00:00Z`);
+    return Math.round((d2 - d1) / 86400000) + 1;
+  }
+
+  function updateStepperUi(activeStep) {
+    STEPS.forEach((step, idx) => {
+      const btn = document.querySelector(`.step-btn[data-step="${step}"]`);
+      const panel = $(`panel-${step}`);
+      const num = $(`num-${step}`);
+      const isDone = completedSteps.has(step);
+      btn.classList.toggle("active", step === activeStep);
+      btn.classList.toggle("done", isDone);
+      panel.classList.toggle("active", step === activeStep);
+      num.textContent = isDone && step !== activeStep ? "✓" : String(idx + 1);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function goToStep(step) {
+    if (!STEPS.includes(step)) return;
+    updateStepperUi(step);
+    if (step === "itinerary") updateSelectedTripBanner();
+    if (step === "crud" && getToken() && !tripsCache.length) refreshTrips();
+  }
+
+  function updateAuthUi() {
+    const tok = getToken();
+    const badge = $("authBadge");
+    const logoutBtn = $("logoutBtn");
+    const sessionCard = $("sessionCard");
+    const warn = $("tripAuthWarn");
+    if (!tok) {
+      badge.className = "badge neutral";
+      badge.textContent = "Signed out";
+      logoutBtn.style.display = "none";
+      sessionCard.style.display = "none";
+      warn.style.display = "block";
+      completedSteps.delete("authorize");
+      return;
+    }
+    const payload = decodeJwtPayload(tok);
+    const email = payload?.sub || "Authenticated";
+    const expDate = payload?.exp ? new Date(payload.exp * 1000) : null;
+    const expired = expDate ? expDate.getTime() < Date.now() : false;
+    badge.className = expired ? "badge err" : "badge ok";
+    badge.textContent = expired ? `Expired (${email})` : `Authorized: ${email}`;
+    logoutBtn.style.display = "inline-flex";
+    sessionCard.style.display = "block";
+    warn.style.display = expired ? "block" : "none";
+    $("sessionUser").textContent = `Authorized as ${email}`;
+    $("sessionExp").textContent = expDate ? `Token expires: ${expDate.toLocaleString()}` : "";
+    if (!expired) completedSteps.add("authorize");
+  }
+
+  function addLog(entry) {
+    logs.unshift(entry);
+    if (logs.length > 40) logs.pop();
+    $("logCountBadge").textContent = `${logs.length} request${logs.length === 1 ? "" : "s"}`;
+    const wrap = $("apiLog");
+    if (!logs.length) {
+      wrap.innerHTML = '<div class="empty">No API calls yet.</div>';
+      return;
+    }
+    wrap.innerHTML = logs.map((l) => {
+      const statusClass = l.ok ? "ok" : "err";
+      const preview = escapeHtml(typeof l.data === "string" ? l.data : JSON.stringify(l.data, null, 2));
+      return `
+        <details style="border:1px solid var(--border);border-radius:10px;background:var(--surface-soft);padding:9px 12px;">
+          <summary style="cursor:pointer;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <span style="display:flex;gap:8px;align-items:center;">
+              <span class="method ${escapeHtml(l.method)}">${escapeHtml(l.method)}</span>
+              <span class="path-code">${escapeHtml(l.path)}</span>
+            </span>
+            <span style="display:flex;gap:8px;align-items:center;">
+              <span class="badge ${statusClass}">${escapeHtml(l.status)}</span>
+              <span style="font-size:11.5px;color:var(--muted);">${escapeHtml(l.ms)}ms &bull; ${escapeHtml(l.at)}</span>
+            </span>
+          </summary>
+          <pre class="json-view">${preview}</pre>
+        </details>
+      `;
+    }).join("");
+  }
+
+  async function apiRequest(method, path, { json = null, form = null, auth = false } = {}) {
+    const url = `${getApiBase()}${path}`;
+    const headers = {};
+    let body;
+    if (auth) {
+      const tok = getToken();
+      if (!tok) throw new Error("Please authorize in Step 2 first.");
+      headers.Authorization = `Bearer ${tok}`;
+    }
+    if (json !== null) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(json);
+    } else if (form !== null) {
+      headers["Content-Type"] = "application/x-www-form-urlencoded";
+      body = new URLSearchParams(form).toString();
+    }
+    const start = performance.now();
+    let res;
+    try {
+      res = await fetch(url, { method, headers, body });
+      showCorsBanner(false);
+    } catch (err) {
+      const ms = Math.round(performance.now() - start);
+      addLog({ method, path, status: "NETWORK", ok: false, ms, at: new Date().toLocaleTimeString(), data: String(err) });
+      showCorsBanner(true, `(${String(err)})`);
+      throw new Error("Could not reach FastAPI server.");
+    }
+    const ms = Math.round(performance.now() - start);
+    const text = await res.text();
+    let data = text;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {}
+    const safeLog = data && typeof data === "object" && "access_token" in data
+      ? { ...data, access_token: "[redacted]" }
+      : data;
+    addLog({ method, path, status: res.status, ok: res.ok, ms, at: new Date().toLocaleTimeString(), data: safeLog });
+    if (!res.ok) {
+      const detail = typeof data === "object" && data?.detail
+        ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))
+        : `HTTP ${res.status}`;
+      throw new Error(detail);
+    }
+    return data;
+  }
+
+  function renderStatics() {
+    $("endpointMap").innerHTML = ENDPOINTS.map(([m, p, d]) => `
+      <div class="endpoint-row">
+        <span style="display:flex;gap:8px;align-items:center;">
+          <span class="method ${m}">${m}</span>
+          <span class="path-code">${escapeHtml(p)}</span>
+        </span>
+        <span style="font-size:12px;color:var(--muted);">${escapeHtml(d)}</span>
+      </div>
+    `).join("");
+    $("piiEntities").innerHTML = PII_ENTITIES.map((e) => `<span class="chip">${escapeHtml(e)}</span>`).join("");
+    $("modelChains").innerHTML = MODEL_CHAINS.map(([stage, chain]) => `
+      <div class="endpoint-row">
+        <strong>${escapeHtml(stage)}</strong>
+        <span style="font-size:11.5px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${escapeHtml(chain)}</span>
+      </div>
+    `).join("");
+  }
+
+  async function checkSystem() {
+    const serverBadge = $("serverBadge");
+    let allOk = true;
+    const checks = [
+      ["/", "statusHome", (d) => d.message || "OK"],
+      ["/health", "statusHealth", (d) => d.status || "OK"],
+      ["/check_db", "statusDb", (d) => d.message || "OK"]
+    ];
+    await Promise.all(checks.map(async ([path, elId, pick]) => {
+      const el = $(elId);
+      el.textContent = "Checking...";
+      el.style.color = "var(--muted)";
+      try {
+        const res = await apiRequest("GET", path);
+        el.textContent = pick(res);
+        el.style.color = "var(--ok)";
+      } catch (e) {
+        allOk = false;
+        el.textContent = e.message;
+        el.style.color = "var(--danger)";
+      }
+    }));
+    serverBadge.className = allOk ? "badge ok" : "badge err";
+    serverBadge.textContent = allOk ? "API & DB online" : "API issue";
+  }
+
+  function updateDurationPreview() {
+    const s = $("tripStart").value;
+    const e = $("tripEnd").value;
+    const el = $("tripDurationPreview");
+    if (!s || !e) {
+      el.style.display = "none";
+      return;
+    }
+    const days = inclusiveDays(s, e);
+    el.style.display = "block";
+    if (days <= 0) {
+      el.style.color = "var(--danger)";
+      el.textContent = "End date must be on or after start date.";
+    } else {
+      el.style.color = "var(--accent-dark)";
+      el.textContent = `Duration: ${days} day${days === 1 ? "" : "s"} (inclusive)`;
+    }
+  }
+
+  function updateSelectedTripBanner() {
+    const sel = $("planTripSelect");
+    const chosenId = sel.value || (activeTripId ? String(activeTripId) : "");
+    const trip = tripsCache.find((t) => String(t.id) === String(chosenId));
+    const banner = $("selectedTripBanner");
+    if (!trip) {
+      banner.style.display = "none";
+      return;
+    }
+    activeTripId = trip.id;
+    const d = inclusiveDays(trip.start_date, trip.end_date);
+    banner.style.display = "flex";
+    $("selTripDest").textContent = trip.destination;
+    $("selTripMeta").textContent = `${trip.start_date} to ${trip.end_date} (${d} day${d === 1 ? "" : "s"}) • Budget INR ${Number(trip.budget).toLocaleString("en-IN")}`;
+    $("selTripBadge").textContent = `Trip #${trip.id}`;
+  }
+
+  function renderTrips() {
+    const list = $("tripsList");
+    const select = $("planTripSelect");
+    const targetId = activeTripId ? String(activeTripId) : select.value;
+
+    if (!tripsCache.length) {
+      list.innerHTML = '<div class="empty">No trips yet. Create one in Step 3 or on the right.</div>';
+      select.innerHTML = '<option value="">No trips yet (go to Step 3)</option>';
+      updateSelectedTripBanner();
+      return;
+    }
+
+    select.innerHTML = tripsCache.map((t) => {
+      const d = inclusiveDays(t.start_date, t.end_date);
+      return `<option value="${t.id}">#${t.id} &mdash; ${escapeHtml(t.destination)} (${d}d, INR ${Number(t.budget).toLocaleString("en-IN")})</option>`;
+    }).join("");
+    if (tripsCache.some((t) => String(t.id) === targetId)) select.value = targetId;
+    else select.value = String(tripsCache[tripsCache.length - 1].id);
+    updateSelectedTripBanner();
+
+    list.innerHTML = tripsCache.map((t) => {
+      const d = inclusiveDays(t.start_date, t.end_date);
+      const isSelected = String(t.id) === String(select.value);
+      return `
+        <div class="trip-item ${isSelected ? "selected" : ""}">
+          <div class="trip-meta">
+            <h4>${escapeHtml(t.destination)} <span class="badge neutral">#${t.id}</span></h4>
+            <p>${escapeHtml(t.start_date)} to ${escapeHtml(t.end_date)} (${d} day${d === 1 ? "" : "s"}) &bull; INR ${Number(t.budget).toLocaleString("en-IN")}</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn sm" data-action="plan" data-id="${t.id}">Plan</button>
+            <button class="btn secondary sm" data-action="saved" data-id="${t.id}">Itinerary</button>
+            <button class="btn secondary sm" data-action="edit" data-id="${t.id}">Edit</button>
+            <button class="btn danger sm" data-action="delete" data-id="${t.id}">Delete</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function refreshTrips() {
+    try {
+      const data = await apiRequest("GET", "/trips/", { auth: true });
+      tripsCache = Array.isArray(data) ? data : [];
+      if (tripsCache.length) completedSteps.add("trip");
+      renderTrips();
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  }
+
+  function highlightMaskedText(text) {
+    return escapeHtml(text).replace(/&lt;([A-Z_]+)&gt;/g, '<span class="pii-token">&lt;$1&gt;</span>');
+  }
+
+  function renderItinerary(itinerary, targetEl, budget = null) {
+    if (!itinerary) {
+      targetEl.innerHTML = '<div class="empty">No itinerary data.</div>';
+      return;
+    }
+    const cb = itinerary.cost_breakdown || {};
+    const total = Number(cb.total_estimated_cost || 0);
+    const categories = [
+      ["Transport", cb.transport],
+      ["Accommodation", cb.accommodation],
+      ["Food", cb.food],
+      ["Local Transport", cb.local_transport],
+      ["Activities", cb.activities],
+      ["Miscellaneous", cb.miscellaneous]
+    ];
+    const maxVal = Math.max(1, ...categories.map(([, v]) => Number(v || 0)));
+    const budgetBadge = budget
+      ? (total <= budget
+        ? `<span class="badge ok">Within budget (INR ${(budget - total).toLocaleString("en-IN")} left)</span>`
+        : `<span class="badge warn">INR ${(total - budget).toLocaleString("en-IN")} over budget</span>`)
+      : "";
+
+    const barsHtml = categories.map(([label, val]) => {
+      const num = Number(val || 0);
+      const pct = Math.min(100, Math.round((num / maxVal) * 100));
+      return `
+        <div class="bar-row">
+          <div class="bar-label"><span>${escapeHtml(label)}</span><strong>INR ${num.toLocaleString("en-IN")}</strong></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join("");
+
+    const daysHtml = (itinerary.days || []).map((day) => `
+      <div class="day-card">
+        <div class="day-head">
+          <h3 style="margin:0;">Day ${escapeHtml(day.day_number)}: ${escapeHtml(day.theme)}</h3>
+          <span class="badge info">Est. INR ${Number(day.estimated_day_cost_inr || 0).toLocaleString("en-IN")}</span>
+        </div>
+        ${(day.activities || []).map((act) => `
+          <div class="activity">
+            <div>
+              <strong>${escapeHtml(act.name)}</strong>
+              <span>${escapeHtml(act.description)}</span>
+            </div>
+            <div class="cost">INR ${Number(act.estimated_cost_inr || 0).toLocaleString("en-IN")}</div>
+          </div>
+        `).join("")}
+      </div>
+    `).join("");
+
+    const tipsHtml = (itinerary.practical_tips || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+    const assumpHtml = (itinerary.assumptions || []).map((a) => `<li>${escapeHtml(a)}</li>`).join("");
+
+    targetEl.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;">
+        <h3 style="font-family:Georgia,serif;font-size:22px;margin:0;">${escapeHtml(itinerary.destination)}</h3>
+        <span class="badge info">${escapeHtml(itinerary.duration_days)} days</span>
+        <span class="badge neutral">${escapeHtml(itinerary.number_of_travelers)} traveler${itinerary.number_of_travelers === 1 ? "" : "s"}</span>
+        ${budgetBadge}
+      </div>
+      <p style="margin:0 0 18px;color:var(--muted);font-size:14px;">${escapeHtml(itinerary.overview)}</p>
+      <div class="grid-2" style="align-items:start;margin-bottom:18px;">
+        <div class="status-metric">
+          <div class="label">Total Estimated Cost</div>
+          <div class="value" style="font-size:26px;color:var(--accent-dark);margin-bottom:12px;">INR ${total.toLocaleString("en-IN")}</div>
+          ${barsHtml}
+        </div>
+        <div style="display:grid;gap:12px;">
+          <div class="status-metric">
+            <div class="label">Practical Tips</div>
+            <ul class="clean">${tipsHtml || "<li>None listed.</li>"}</ul>
+          </div>
+          <div class="status-metric">
+            <div class="label">Assumptions &amp; Estimates</div>
+            <ul class="clean">${assumpHtml || "<li>None listed.</li>"}</ul>
+          </div>
+        </div>
+      </div>
+      <h3 style="margin-bottom:10px;">Daily Schedule</h3>
+      ${daysHtml}
+    `;
+  }
+
+  async function loadSavedItinerary(tripId) {
+    if (!tripId) return toast("Enter a trip ID.", "error");
+    $("savedTripId").value = tripId;
+    try {
+      const data = await apiRequest("GET", `/agent/trips/${tripId}/itinerary`, { auth: true });
+      const trip = tripsCache.find((t) => String(t.id) === String(tripId));
+      $("savedMeta").innerHTML = `<span class="badge ok">Itinerary #${escapeHtml(data.itinerary_id)}</span> <span class="badge neutral">Trip #${escapeHtml(data.trip_id)}</span>`;
+      renderItinerary(data.itinerary, $("savedRender"), trip?.budget || null);
+      $("savedRawJson").textContent = JSON.stringify(data, null, 2);
+      completedSteps.add("crud");
+      toast(`Loaded saved itinerary for trip #${tripId}`, "success");
+    } catch (e) {
+      $("savedMeta").innerHTML = "";
+      $("savedRender").innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`;
+      $("savedRawJson").textContent = "";
+      toast(e.message, "error");
+    }
+  }
+
+  function resetCrudForm() {
+    $("editTripId").value = "";
+    $("crudFormTitle").textContent = "Update / Create Trip";
+    $("crudSubmitBtn").textContent = "Create trip";
+    $("cancelEditBtn").style.display = "none";
+    $("crudTripForm").reset();
+  }
+
+  document.querySelectorAll(".step-btn").forEach((btn) => {
+    btn.addEventListener("click", () => goToStep(btn.dataset.step));
+  });
+  document.querySelectorAll("[data-goto]").forEach((btn) => {
+    btn.addEventListener("click", () => goToStep(btn.dataset.goto));
+  });
+
+  const savedBase = localStorage.getItem(BASE_KEY);
+  if (savedBase) $("apiBaseInput").value = savedBase;
+  else if (location.protocol.startsWith("http") && location.port === "8000") $("apiBaseInput").value = location.origin;
+  $("apiBaseInput").addEventListener("change", () => localStorage.setItem(BASE_KEY, getApiBase()));
+
+  $("logoutBtn").addEventListener("click", () => {
+    setToken("");
+    tripsCache = [];
+    activeTripId = null;
+    completedSteps.clear();
+    renderTrips();
+    goToStep("authorize");
+    toast("Signed out", "success");
+  });
+
+  $("checkSystemBtn").addEventListener("click", checkSystem);
+  $("tripStart").addEventListener("change", updateDurationPreview);
+  $("tripEnd").addEventListener("change", updateDurationPreview);
+  $("planTripSelect").addEventListener("change", () => {
+    activeTripId = Number($("planTripSelect").value) || null;
+    updateSelectedTripBanner();
+    renderTrips();
+  });
+
+  $("registerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("regSubmitBtn");
+    btn.disabled = true;
+    try {
+      const data = await apiRequest("POST", "/users/register", {
+        json: { email: $("regEmail").value.trim(), password: $("regPassword").value }
+      });
+      $("registerResult").style.display = "block";
+      $("registerResult").textContent = JSON.stringify(data, null, 2);
+      $("loginEmail").value = data.email;
+      $("loginPassword").value = $("regPassword").value;
+      completedSteps.add("register");
+      toast("Registered! Now click Authorize.", "success");
+      goToStep("authorize");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("loginSubmitBtn");
+    btn.disabled = true;
+    try {
+      const data = await apiRequest("POST", "/users/login", {
+        form: { username: $("loginEmail").value.trim(), password: $("loginPassword").value }
+      });
+      setToken(data.access_token);
+      completedSteps.add("authorize");
+      toast("Authorized! Loading your trips...", "success");
+      await refreshTrips();
+      goToStep("trip");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("createTripForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const s = $("tripStart").value;
+    const end = $("tripEnd").value;
+    if (inclusiveDays(s, end) <= 0) {
+      return toast("End date must be on or after start date.", "error");
+    }
+    const btn = $("createTripBtn");
+    btn.disabled = true;
+    try {
+      const created = await apiRequest("POST", "/trips/", {
+        json: {
+          destination: $("tripDest").value.trim(),
+          start_date: s,
+          end_date: end,
+          budget: Number($("tripBudget").value)
+        },
+        auth: true
+      });
+      $("createTripResult").style.display = "block";
+      $("createTripResult").textContent = JSON.stringify(created, null, 2);
+      activeTripId = created.id;
+      completedSteps.add("trip");
+      await refreshTrips();
+      $("planTripSelect").value = String(created.id);
+      updateSelectedTripBanner();
+      toast(`Trip #${created.id} created! Ready to plan itinerary.`, "success");
+      goToStep("itinerary");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("planForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const tripId = $("planTripSelect").value;
+    if (!tripId) return toast("Create a trip in Step 3 first.", "error");
+    const payload = {
+      number_of_travelers: Number($("planTravelers").value),
+      interests: $("planInterests").value.trim()
+    };
+    const name = $("planName").value.trim();
+    const email = $("planEmail").value.trim();
+    const phone = $("planPhone").value.trim();
+    if (name) payload.full_name = name;
+    if (email) payload.email = email;
+    if (phone) payload.phone_number = phone;
+
+    const btn = $("planSubmitBtn");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Masking PII, researching &amp; verifying...';
+    try {
+      const data = await apiRequest("POST", `/agent/trips/${tripId}/plan`, { json: payload, auth: true });
+      const trip = tripsCache.find((t) => String(t.id) === String(tripId));
+      completedSteps.add("itinerary");
+      $("planMetaEmpty").style.display = "none";
+      $("planMetaContent").style.display = "block";
+      $("planBadges").innerHTML = `
+        <span class="badge ok">Itinerary #${escapeHtml(data.itinerary_id)}</span>
+        <span class="badge info">Trip #${escapeHtml(data.trip_id)}</span>
+        <span class="badge ok">Grounding Verified</span>
+      `;
+      const es = data.email_status;
+      if (!es) {
+        $("emailStatusValue").textContent = "Skipped (no email entered)";
+        $("emailStatusValue").style.color = "var(--muted)";
+      } else if (es.sent) {
+        $("emailStatusValue").textContent = `Sent via ${es.provider || "email"}${es.email_id ? ` (id: ${es.email_id})` : ""}`;
+        $("emailStatusValue").style.color = "var(--ok)";
+      } else {
+        $("emailStatusValue").textContent = `Not sent: ${es.reason || "Unknown error"}`;
+        $("emailStatusValue").style.color = "var(--danger)";
+      }
+      $("maskedInputView").innerHTML = highlightMaskedText((data.masked_input || "").trim());
+      $("itineraryResultWrap").style.display = "block";
+      renderItinerary(data.itinerary, $("itineraryRender"), trip?.budget || null);
+      $("planRawJson").textContent = JSON.stringify(data, null, 2);
+      $("savedTripId").value = tripId;
+      $("savedMeta").innerHTML = `<span class="badge ok">Itinerary #${escapeHtml(data.itinerary_id)}</span> <span class="badge neutral">Trip #${escapeHtml(data.trip_id)}</span>`;
+      renderItinerary(data.itinerary, $("savedRender"), trip?.budget || null);
+      $("savedRawJson").textContent = JSON.stringify({ itinerary_id: data.itinerary_id, trip_id: data.trip_id, itinerary: data.itinerary }, null, 2);
+      updateStepperUi("itinerary");
+      toast("Itinerary generated and personal info masked!", "success");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Mask PII & Generate Itinerary";
+    }
+  });
+
+  $("togglePlanJsonBtn").addEventListener("click", () => {
+    const el = $("planRawJson");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+  });
+
+  $("refreshTripsBtn").addEventListener("click", refreshTrips);
+
+  $("crudTripForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const editId = $("editTripId").value;
+    const s = $("crudStart").value;
+    const end = $("crudEnd").value;
+    if (inclusiveDays(s, end) <= 0) {
+      return toast("End date must be on or after start date.", "error");
+    }
+    const payload = {
+      destination: $("crudDest").value.trim(),
+      start_date: s,
+      end_date: end,
+      budget: Number($("crudBudget").value)
+    };
+    try {
+      if (editId) {
+        await apiRequest("PUT", `/trips/${editId}`, { json: payload, auth: true });
+        toast(`Updated trip #${editId}`, "success");
+      } else {
+        const created = await apiRequest("POST", "/trips/", { json: payload, auth: true });
+        activeTripId = created.id;
+        toast(`Created trip #${created.id}`, "success");
+      }
+      completedSteps.add("crud");
+      resetCrudForm();
+      await refreshTrips();
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  });
+
+  $("cancelEditBtn").addEventListener("click", resetCrudForm);
+
+  $("lookupTripBtn").addEventListener("click", async () => {
+    const id = $("lookupTripId").value;
+    if (!id) return toast("Enter a trip ID.", "error");
+    try {
+      const data = await apiRequest("GET", `/trips/${id}`, { auth: true });
+      $("lookupTripResult").style.display = "block";
+      $("lookupTripResult").textContent = JSON.stringify(data, null, 2);
+      completedSteps.add("crud");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  });
+
+  $("tripsList").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const action = btn.dataset.action;
+    const trip = tripsCache.find((t) => String(t.id) === String(id));
+    if (action === "plan") {
+      activeTripId = Number(id);
+      $("planTripSelect").value = id;
+      goToStep("itinerary");
+    } else if (action === "saved") {
+      await loadSavedItinerary(id);
+      $("savedCard").scrollIntoView({ behavior: "smooth" });
+    } else if (action === "edit" && trip) {
+      $("editTripId").value = trip.id;
+      $("crudDest").value = trip.destination;
+      $("crudStart").value = trip.start_date;
+      $("crudEnd").value = trip.end_date;
+      $("crudBudget").value = trip.budget;
+      $("crudFormTitle").textContent = `Edit Trip #${trip.id} (PUT)`;
+      $("crudSubmitBtn").textContent = "Save changes";
+      $("cancelEditBtn").style.display = "inline-flex";
+      $("crudTripForm").scrollIntoView({ behavior: "smooth" });
+    } else if (action === "delete") {
+      if (!confirm(`Delete trip #${id}?`)) return;
+      try {
+        await apiRequest("DELETE", `/trips/${id}`, { auth: true });
+        if (String(activeTripId) === String(id)) activeTripId = null;
+        completedSteps.add("crud");
+        toast(`Deleted trip #${id}`, "success");
+        await refreshTrips();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+  });
+
+  $("loadSavedBtn").addEventListener("click", () => loadSavedItinerary($("savedTripId").value));
+  $("toggleSavedJsonBtn").addEventListener("click", () => {
+    const el = $("savedRawJson");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+  });
+
+  $("clearLogBtn").addEventListener("click", () => {
+    logs.length = 0;
+    $("logCountBadge").textContent = "0 requests";
+    $("apiLog").innerHTML = '<div class="empty">No API calls yet.</div>';
+  });
+
+  renderStatics();
+  updateAuthUi();
+  checkSystem();
+  if (getToken()) {
+    refreshTrips();
+    updateStepperUi("trip");
+  } else {
+    updateStepperUi("register");
+  }
+})();
+</script>
+</body>
+</html>
